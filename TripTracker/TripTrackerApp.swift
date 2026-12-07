@@ -14,12 +14,31 @@ struct TripTrackerApp: App {
     @State private var locationManager = LocationManager()
     @State private var tripManager = TripManager()
 
+    let container: ModelContainer
+
+    init() {
+        do {
+            container = try ModelContainer(
+                for: Trip.self,
+                Stop.self,
+                LocationPoint.self,
+                Place.self
+            )
+            // Prints the exact file path to default.store
+            if let url = container.configurations.first?.url {
+                print("SwiftData DB Path: \(url.path())")
+            }
+        } catch {
+            fatalError("Failed to initialize ModelContainer: \(error)")
+        }
+    }
+
     var body: some Scene {
         WindowGroup {
             RootView()
                 .environment(locationManager)
                 .environment(tripManager)
         }
-        .modelContainer(for: [Trip.self, Stop.self, LocationPoint.self])
+        .modelContainer(container)
     }
 }

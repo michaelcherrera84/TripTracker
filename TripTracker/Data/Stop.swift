@@ -8,9 +8,19 @@
 import Foundation
 import SwiftData
 
-enum TipType: String, CaseIterable {
+enum TipType: String, Codable, CaseIterable {
     case credit = "Credit"
     case cash = "Cash"
+}
+
+struct Tip: Codable, Identifiable {
+    var id = UUID()
+    var value: Decimal
+    var type: TipType
+
+    enum CodingKeys: String, CodingKey {
+        case id, value, type
+    }
 }
 
 @Model
@@ -23,18 +33,21 @@ class Stop {
 
     var name: String?
     var address: String?
-    var tip: Decimal?
-    var tipTypeRawValue: String?
-    var tipType: TipType? {
+    var place: Place?
+
+    var rating: Int?
+    var notes: String?
+
+    @Attribute
+    private var tipsData: Data = Data()
+    var tips: [Tip] {
         get {
-            guard let tipTypeRawValue else { return nil }
-            return TipType(rawValue: tipTypeRawValue)
+            (try? JSONDecoder().decode([Tip].self, from: tipsData)) ?? []
         }
         set {
-            tipTypeRawValue = newValue?.rawValue
+            tipsData = (try? JSONEncoder().encode(newValue)) ?? Data()
         }
     }
-    var notes: String?
 
     var trip: Trip
 
@@ -45,8 +58,8 @@ class Stop {
         longitude: Double,
         name: String? = nil,
         address: String? = nil,
-        tip: Decimal? = nil,
-        tipType: TipType? = nil,
+        place: Place? = nil,
+        rating: Int? = nil,
         notes: String? = nil,
         trip: Trip
     ) {
@@ -56,8 +69,8 @@ class Stop {
         self.longitude = longitude
         self.name = name
         self.address = address
-        self.tip = tip
-        self.tipTypeRawValue = tipType?.rawValue
+        self.place = place
+        self.rating = rating
         self.notes = notes
         self.trip = trip
     }

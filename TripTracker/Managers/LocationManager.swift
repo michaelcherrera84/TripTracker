@@ -87,7 +87,9 @@ class LocationManager: NSObject {
         manager.delegate = self
         manager.desiredAccuracy = kCLLocationAccuracyBest
         manager.distanceFilter = 5
+        manager.allowsBackgroundLocationUpdates = true
         manager.pausesLocationUpdatesAutomatically = false
+        manager.activityType = .automotiveNavigation
     }
 
     /// Requests "When In Use" location authorization from the user.

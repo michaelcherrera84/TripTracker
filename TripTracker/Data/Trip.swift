@@ -16,6 +16,14 @@ class Trip {
     var startedAt: Date
     var endedAt: Date?
 
+    var startName: String?
+    var startAddress: String?
+    var startPlace: Place?
+
+    var endName: String?
+    var endAddress: String?
+    var endPlace: Place?
+
     var totalDistance: Double
     var averageSpeed: Double
     var maxSpeed: Double
@@ -27,6 +35,12 @@ class Trip {
 
     @Relationship(deleteRule: .cascade)
     var locationPoints: [LocationPoint] = []
+
+    var totalTips: Decimal {
+        stops.reduce(Decimal.zero) { total, stop in
+            total + stop.tips.reduce(Decimal.zero) { $0 + $1.value }
+        }
+    }
 
     init() {
         id = UUID()

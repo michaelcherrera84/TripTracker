@@ -6,12 +6,14 @@
 //
 
 import CoreLocation
+import MapKit
 import Foundation
 import SwiftData
 
 @Observable
 @MainActor
 class TripManager {
+
     var currentTrip: Trip?
     private var lastLocation: CLLocation?
     private var lastStop: Stop?
@@ -61,8 +63,8 @@ class TripManager {
     /// - Important: If no trip is active (`currentTrip` is `nil`), the method returns without doing anything.
     /// - Note: Average speed is only computed when the duration is greater than zero.
     /// - SeeAlso: `startTrip(using:)`, `recordLocation(_:context:)`
-    func endTrip(using context: ModelContext) throws {
-        guard let trip = currentTrip else { return }
+    func endTrip(using context: ModelContext) async throws {
+        guard let trip = currentTrip, let location = lastLocation else { return }
 
         trip.endedAt = .now
 
@@ -71,6 +73,8 @@ class TripManager {
         if duration > 0 {
             trip.averageSpeed = trip.totalDistance / duration
         }
+
+        trip.endAddress = await getFullAddress(location)
 
         try context.save()
     }
@@ -109,9 +113,13 @@ class TripManager {
     /// - Throws: Rethrows any error encountered while saving the context.
     /// - Important: Call this method only while a trip is in progress.
     /// - SeeAlso: `startTrip(using:)`, `endTrip(using:)`, `addStop(_:context:)`
-    func recordLocation(_ location: CLLocation, context: ModelContext) throws {
+    func recordLocation(_ location: CLLocation, context: ModelContext) async throws {
         if isStopped { return }
         guard let trip = currentTrip else { return }
+
+        if trip.locationPoints.isEmpty {
+            trip.startAddress = await getFullAddress(location)
+        }
 
         if let previous = lastLocation {
             let distance = previous.distance(from: location)
@@ -139,6 +147,7 @@ class TripManager {
         lastLocation = location
 
         trip.locationPoints.append(point)
+
         try context.save()
     }
 
@@ -187,5 +196,27 @@ class TripManager {
 
         stop.departure = .now
         try context.save()
+    }
+
+    /// Performs a reverse geocoding lookup for the view’s `location` and returns a human‑readable address string.
+    ///
+    /// This method uses MapKit’s async reverse geocoding APIs to translate the current
+    /// `CLLocation` into an `MKMapItem`, then extracts a formatted address from it.
+    ///
+    /// - Returns: A `String` containing the full formatted address if one can be resolved,
+    ///   or an empty string if reverse geocoding fails or no address is available.
+    /// - Important: This function is `async` and should be awaited. It executes on a background
+    ///   thread as part of the MapKit geocoding process and resumes on completion.
+    /// - Note: The address is derived from `mapItem.address?.fullAddress`. If this field is
+    ///   unavailable for the resolved map item, the method returns an empty string.
+    /// - SeeAlso: `MKReverseGeocodingRequest`, `MKMapItem`, `CLGeocoder`
+    func getFullAddress(_ location: CLLocation) async -> String {
+        guard let request = MKReverseGeocodingRequest(location: location),
+            let mapItem = try? await request.mapItems.first
+        else {
+            return ""
+        }
+
+        return mapItem.address?.fullAddress ?? ""
     }
 }

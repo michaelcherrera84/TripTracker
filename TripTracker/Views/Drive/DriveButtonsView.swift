@@ -75,7 +75,9 @@ struct DriveButtonsView: View {
 
                     Button {
                         withAnimation(.easeInOut) {
-                            try? tripManager.endTrip(using: modelContext)
+                            Task {
+                                try? await tripManager.endTrip(using: modelContext)
+                            }
                             locationManager.stopTracking()
                             isCompletedSheetPresented = true
                         }
@@ -117,7 +119,7 @@ struct DriveButtonsView: View {
             }
         }
         .sheet(isPresented: $isCompletedSheetPresented) {
-            if let trip = tripManager.currentTrip {
+            if tripManager.currentTrip != nil {
                 CompletedTripSheetView(
                     isDriving: $isDriving,
                     isCompletedSheetPresented: $isCompletedSheetPresented

@@ -20,119 +20,6 @@ struct CurrentTripDataView: View {
                     .fontWeight(.bold)
                     .padding(.top, 5)
 
-                //                VStack(alignment: .leading) {
-                //                    Text("Distance")
-                //                        .font(.headline)
-                //                        .foregroundStyle(.gray)
-                //                    HStack {
-                //                        VStack(alignment: .leading) {
-                //                            Text("Current:")
-                //                            Text("Total:")
-                //                        }
-                //                        .fontWeight(.semibold)
-                //
-                //                        Spacer()
-                //
-                //                        VStack(alignment: .trailing) {
-                //                            Text(
-                //                                "\(tripManager.legMiles, format: .number.precision(.fractionLength(1))) mi"
-                //                            )
-                //                            Text(
-                //                                "\(trip.totalMiles, format: .number.precision(.fractionLength(1))) mi"
-                //                            )
-                //                        }
-                //                    }
-                //
-                //                    Divider()
-                //
-                //                    Text("Time")
-                //                        .font(.headline)
-                //                        .foregroundStyle(.gray)
-                //                    HStack {
-                //                        VStack(alignment: .leading) {
-                //                            Text("Current:")
-                //                            Text("Total:")
-                //                        }
-                //                        .fontWeight(.semibold)
-                //
-                //                        Spacer()
-                //
-                //                        VStack(alignment: .trailing) {
-                //                            TimelineView(.periodic(from: .now, by: 1)) { _ in
-                //                                Text(
-                //                                    Duration.seconds(trip.legDuration)
-                //                                        < .seconds(60)
-                //                                        ? Duration.seconds(trip.legDuration)
-                //                                            .formatted(
-                //                                                .units(
-                //                                                    allowed: [
-                //                                                        .hours, .minutes,
-                //                                                        .seconds,
-                //                                                    ],
-                //                                                    width: .abbreviated
-                //                                                )
-                //                                            )
-                //                                        : Duration.seconds(trip.legDuration)
-                //                                            .formatted(
-                //                                                .units(
-                //                                                    allowed: [
-                //                                                        .hours, .minutes,
-                //                                                    ],
-                //                                                    width: .abbreviated
-                //                                                )
-                //                                            )
-                //                                )
-                //                            }
-                //
-                //                            TimelineView(.periodic(from: .now, by: 1)) { _ in
-                //                                Text(
-                //                                    Duration.seconds(trip.duration)
-                //                                        < .seconds(60)
-                //                                        ? Duration.seconds(trip.duration)
-                //                                            .formatted(
-                //                                                .units(
-                //                                                    allowed: [
-                //                                                        .hours, .minutes,
-                //                                                        .seconds,
-                //                                                    ],
-                //                                                    width: .abbreviated
-                //                                                )
-                //                                            )
-                //                                        : Duration.seconds(trip.duration)
-                //                                            .formatted(
-                //                                                .units(
-                //                                                    allowed: [
-                //                                                        .hours, .minutes,
-                //                                                    ],
-                //                                                    width: .abbreviated
-                //                                                )
-                //                                            )
-                //                                )
-                //                            }
-                //                        }
-                //                    }
-                //
-                //                    Divider()
-                //
-                //                    HStack {
-                //                        VStack(alignment: .leading) {
-                //                            Text(" ")
-                //                            Text("Stops:")
-                //                        }
-                //                        .fontWeight(.semibold)
-                //
-                //                        Spacer()
-                //
-                //                        VStack(alignment: .trailing) {
-                //                            Text(" ")
-                //                            Text("\(trip.stops.count)")
-                //                        }
-                //                    }
-                //
-                //                    Divider()
-                //                }
-                //                Spacer()
-
                 VStack {
                     Picker("This Drive", selection: $selected) {
                         Text("Current").tag(0)
@@ -152,6 +39,7 @@ struct CurrentTripDataView: View {
                                 .font(.title.bold())
 
                                 Text("mi")
+                                    .font(.footnote)
                             }
                             .frame(maxWidth: .infinity)
 
@@ -169,18 +57,21 @@ struct CurrentTripDataView: View {
                                             Text("\(hours)")
                                                 .font(.title.bold())
                                             Text("h")
+                                                .font(.footnote)
                                         }
 
                                         if minutes > 0 || hours > 0 {
                                             Text("\(minutes)")
                                                 .font(.title.bold())
                                             Text("m")
+                                                .font(.footnote)
                                         }
 
                                         if hours == 0 && minutes == 0 {
                                             Text("\(seconds)")
                                                 .font(.title.bold())
                                             Text("s")
+                                                .font(.footnote)
                                         }
                                     }
                                 }
@@ -199,6 +90,7 @@ struct CurrentTripDataView: View {
                                 .font(.title.bold())
 
                                 Text("mi")
+                                    .font(.footnote)
                             }
                             .frame(maxWidth: .infinity)
 
@@ -216,18 +108,21 @@ struct CurrentTripDataView: View {
                                             Text("\(hours)")
                                                 .font(.title.bold())
                                             Text("h")
+                                                .font(.footnote)
                                         }
 
                                         if minutes > 0 || hours > 0 {
                                             Text("\(minutes)")
                                                 .font(.title.bold())
                                             Text("m")
+                                                .font(.footnote)
                                         }
 
                                         if hours == 0 && minutes == 0 {
                                             Text("\(seconds)")
                                                 .font(.title.bold())
                                             Text("s")
+                                                .font(.footnote)
                                         }
                                     }
                                 }
@@ -240,6 +135,7 @@ struct CurrentTripDataView: View {
                                 Text(trip.stops.count.formatted())
                                     .font(.title.bold())
                                 Text("stops")
+                                    .font(.footnote)
                             }
                             .frame(maxWidth: .infinity)
 

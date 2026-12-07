@@ -10,10 +10,22 @@ import MapKit
 import SwiftData
 import SwiftUI
 
+struct TipDraft: Identifiable {
+    let id = UUID()
+    var amount = ""
+    var type: TipType?
+}
+
 struct AddStopSheetView: View {
     let location: CLLocation
     let trip: Trip
     let deliveryMode: Bool
+
+    private var totalTips: Decimal {
+        tips.reduce(Decimal.zero) { total, tip in
+            total + (parseTipAmount(tip.amount) ?? 0)
+        }
+    }
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
@@ -21,16 +33,19 @@ struct AddStopSheetView: View {
 
     @State private var stopName = ""
     @State private var stopAddress = ""
+    @State private var rating = 0
     @State private var stopNotes = ""
 
-    @State private var tip: Decimal?
-    @State private var tipType: TipType?
+    @State private var showAdditionalTipSheet = false
+    @State private var showAlert = false
+
+    @State private var tips: [TipDraft] = [TipDraft()]
 
     var body: some View {
         NavigationStack {
             Form {
                 Section("Location") {
-                    TextField("Name (optional)", text: $stopName)
+                    TextField("Name", text: $stopName)
 
                     HStack {
                         TextField(
@@ -39,22 +54,55 @@ struct AddStopSheetView: View {
                             axis: .vertical
                         )
                         .task {
-                            stopAddress = await getStopAddress()
+                            stopAddress = await tripManager.getFullAddress(
+                                location
+                            )
                         }
                     }
                 }
 
                 if deliveryMode {
-                    TextField("Tip (optional)", value: $tip, format: .currency(code: "USD"))
-                    Picker("Type", selection: $tipType) {
-                        ForEach(TipType.allCases, id: \.self) { type in
-                            Text(type.rawValue).tag(type)
+                    Section("Tips") {
+                        if tips.count == 1 {
+                            HStack {
+                                TextField("Amount", text: $tips[0].amount)
+                                    .keyboardType(.decimalPad)
+
+                                Divider()
+
+                                Picker("Type", selection: $tips[0].type) {
+                                    ForEach(TipType.allCases, id: \.self) {
+                                        type in
+                                        Text(type.rawValue)
+                                            .tag(type as TipType?)
+                                    }
+                                }
+                                .pickerStyle(.segmented)
+                            }
+
+                            Button("Add aditional tips") {
+                                tips.append(TipDraft())
+                                showAdditionalTipSheet = true
+                            }
+                        } else {
+                            HStack {
+                                Text(totalTips, format: .currency(code: "USD"))
+
+                                Spacer()
+
+                                Button("Add/Remove") {
+                                    showAdditionalTipSheet = true
+                                }
+                            }
                         }
                     }
-                    .pickerStyle(.segmented)
                 }
 
-                Section("Notes (optional)") {
+                Section("Rating") {
+                    RatingView(rating: $rating)
+                }
+
+                Section("Notes") {
                     TextEditor(text: $stopNotes)
                         .frame(height: 110)
                 }
@@ -63,28 +111,53 @@ struct AddStopSheetView: View {
             .navigationBarTitleDisplayMode(.inline)
             .presentationDetents([.medium, .large])
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
+                ToolbarItem(placement: .confirmationAction) {
                     Button("Save", role: .confirm) {
+                        guard areTipsValid else {
+                            showAlert = true
+                            return
+                        }
+
                         let stop = Stop(
                             arrival: .now,
                             latitude: location.coordinate.latitude,
                             longitude: location.coordinate.longitude,
                             name: stopName,
                             address: stopAddress,
-                            tip: tip,
-                            tipType: tipType,
+                            rating: rating == 0 ? nil : rating,
                             notes: stopNotes,
                             trip: trip
                         )
 
-                        try? tripManager.addStop(stop, context: modelContext)
+                        stop.tips = tips.compactMap { draft in
+                            let amount = draft.amount.trimmingCharacters(
+                                in: .whitespacesAndNewlines
+                            )
 
+                            guard !amount.isEmpty,
+                                let value = parseTipAmount(amount),
+                                let type = draft.type
+                            else {
+                                return nil
+                            }
+
+                            return Tip(value: value, type: type)
+                        }
+
+                        try? tripManager.addStop(stop, context: modelContext)
                         dismiss()
                     }
                     .buttonStyle(.borderedProminent)
+                    .alert("Invalid Tip", isPresented: $showAlert) {
+
+                    } message: {
+                        Text(
+                            "Please enter a valid dollar amount. If you do not want to enter a tip, you may leave the field blank."
+                        )
+                    }
                 }
 
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel", role: .destructive) {
                         tripManager.isStopped.toggle()
                         dismiss()
@@ -95,27 +168,102 @@ struct AddStopSheetView: View {
             }
         }
         .presentationBackground(.windowBackground)
+        .sheet(isPresented: $showAdditionalTipSheet) {
+            NavigationStack {
+                List {
+                    Section {
+                        ForEach($tips) { $tip in
+                            HStack {
+                                TextField("Amount", text: $tip.amount)
+                                    .keyboardType(.decimalPad)
+
+                                Divider()
+
+                                Picker("Type", selection: $tip.type) {
+                                    ForEach(TipType.allCases, id: \.self) {
+                                        type in
+                                        Text(type.rawValue)
+                                            .tag(type as TipType?)
+                                    }
+                                }
+                                .pickerStyle(.segmented)
+                            }
+                        }
+                        .onDelete { offsets in
+                            let removableOffsets = offsets.filter { $0 != 0 }
+
+                            for index in removableOffsets.sorted(by: >) {
+                                tips.remove(at: index)
+                            }
+                        }
+
+                        Button {
+                            tips.append(TipDraft())
+                        } label: {
+                            Label("Add Tip", systemImage: "plus")
+                        }
+                    } header: {
+                        Text("Tips")
+                    } footer: {
+                        Text("Swipe left on an additional tip to remove it.")
+                    }
+                }
+                .listStyle(.insetGrouped)
+                .navigationTitle("Edit Tips")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") {
+                            showAdditionalTipSheet = false
+                        }
+                    }
+                }
+            }
+        }
     }
 
-    /// Performs a reverse geocoding lookup for the view’s `location` and returns a human‑readable address string.
+    /// Converts a user-entered tip amount into a nonnegative decimal value.
     ///
-    /// This method uses MapKit’s async reverse geocoding APIs to translate the current
-    /// `CLLocation` into an `MKMapItem`, then extracts a formatted address from it.
+    /// The input may include surrounding whitespace, dollar signs, or commas.
+    /// After those characters are removed, the amount must contain digits and
+    /// may include a decimal point followed by up to two digits.
     ///
-    /// - Returns: A `String` containing the full formatted address if one can be resolved,
-    ///   or an empty string if reverse geocoding fails or no address is available.
-    /// - Important: This function is `async` and should be awaited. It executes on a background
-    ///   thread as part of the MapKit geocoding process and resumes on completion.
-    /// - Note: The address is derived from `mapItem.address?.fullAddress`. If this field is
-    ///   unavailable for the resolved map item, the method returns an empty string.
-    /// - SeeAlso: `MKReverseGeocodingRequest`, `MKMapItem`, `CLGeocoder`
-    func getStopAddress() async -> String {
-        guard let request = MKReverseGeocodingRequest(location: location),
-            let mapItem = try? await request.mapItems.first
+    /// - Parameter amount: The tip amount text to parse.
+    /// - Returns: The parsed amount, or `nil` if the input is empty, malformed,
+    ///   or cannot be represented as a decimal.
+    private func parseTipAmount(_ amount: String) -> Decimal? {
+        let cleaned =
+            amount
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacingOccurrences(of: "$", with: "")
+            .replacingOccurrences(of: ",", with: "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+
+        guard !cleaned.isEmpty,
+            cleaned.range(
+                of: #"^\d+(\.\d{0,2})?$"#,
+                options: .regularExpression
+            ) != nil,
+            let value = Decimal(
+                string: cleaned,
+                locale: Locale(identifier: "en_US")
+            ),
+            value >= 0
         else {
-            return ""
+            return nil
         }
 
-        return mapItem.address?.fullAddress ?? ""
+        return value
+    }
+
+    /// Indicates whether every entered tip amount is blank or can be parsed as a valid amount.
+    private var areTipsValid: Bool {
+        tips.allSatisfy { tip in
+            let amount = tip.amount.trimmingCharacters(
+                in: .whitespacesAndNewlines
+            )
+
+            return amount.isEmpty || parseTipAmount(amount) != nil
+        }
     }
 }
