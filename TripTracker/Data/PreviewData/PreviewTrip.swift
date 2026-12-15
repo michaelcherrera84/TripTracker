@@ -1,3 +1,10 @@
+//
+//  PreviewTrip.swift
+//  TripTracker
+//
+//  Created by Michael C. Herrera on 12/6/26.
+//
+
 import Foundation
 
 enum PreviewTrip {

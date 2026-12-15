@@ -5,6 +5,7 @@
 //  Created by Michael C. Herrera on 7/27/26.
 //
 
+import CoreLocation
 import Foundation
 import SwiftData
 
@@ -35,6 +36,9 @@ class Trip {
 
     @Relationship(deleteRule: .cascade)
     var locationPoints: [LocationPoint] = []
+
+    @Relationship(deleteRule: .nullify)
+    var company: Company?
 
     var totalTips: Decimal {
         stops.reduce(Decimal.zero) { total, stop in
@@ -71,5 +75,13 @@ extension Trip {
 
     var totalMiles: Double {
         totalDistance / 1609.344
+    }
+
+    var coordinates: [CLLocationCoordinate2D] {
+        let sortedPoints = locationPoints.sorted { $0.sequence < $1.sequence }
+
+        return sortedPoints.map { point in
+            CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude)
+        }
     }
 }

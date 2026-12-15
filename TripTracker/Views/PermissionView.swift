@@ -9,23 +9,26 @@ import SwiftUI
 
 struct PermissionView: View {
     @Environment(LocationManager.self)
-        private var locationManager
+    
+    private var locationManager
 
-        var body: some View {
+    var body: some View {
 
-            VStack(spacing: 30) {
+        VStack(spacing: 30) {
 
-                Text("TripTracker")
-                    .font(.largeTitle)
+            Text("TripTracker")
+                .font(.largeTitle)
 
-                Text("TripTracker uses your location to automatically record your trips.")
+            Text(
+                "TripTracker uses your location to automatically record your trips."
+            )
 
-                Button("Continue") {
-                    locationManager.requestWhenInUse()
-                }
+            Button("Continue") {
+                locationManager.requestWhenInUse()
             }
-            .padding()
         }
+        .padding()
+    }
 }
 
 #Preview {

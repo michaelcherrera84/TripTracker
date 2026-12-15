@@ -10,15 +10,24 @@ import SwiftUI
 struct CurrentTripDataView: View {
     @Environment(TripManager.self) private var tripManager
 
+    @Binding var company: Company?
+
     @State private var selected = 0
+
+    private var headingText: String {
+        if let name = company?.name, !name.isEmpty {
+            return "Driving for \(name)"
+        }
+        return "This Drive"
+    }
 
     var body: some View {
         if let trip = tripManager.currentTrip {
             VStack {
-                Text("This Drive")
-                    .font(.title3)
-                    .fontWeight(.bold)
-                    .padding(.top, 5)
+                Text(headingText)
+                .font(.title3)
+                .fontWeight(.bold)
+                .padding(.top, 5)
 
                 VStack {
                     Picker("This Drive", selection: $selected) {
@@ -46,13 +55,17 @@ struct CurrentTripDataView: View {
                             Divider()
 
                             HStack {
-                                TimelineView(.periodic(from: .now, by: 1)) { _ in
+                                TimelineView(.periodic(from: .now, by: 1)) {
+                                    _ in
                                     let totalSeconds = Int(trip.legDuration)
                                     let hours = totalSeconds / 3600
                                     let minutes = (totalSeconds % 3600) / 60
                                     let seconds = totalSeconds % 60
 
-                                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                                    HStack(
+                                        alignment: .firstTextBaseline,
+                                        spacing: 4
+                                    ) {
                                         if hours > 0 {
                                             Text("\(hours)")
                                                 .font(.title.bold())
@@ -97,13 +110,17 @@ struct CurrentTripDataView: View {
                             Divider()
 
                             HStack {
-                                TimelineView(.periodic(from: .now, by: 1)) { _ in
+                                TimelineView(.periodic(from: .now, by: 1)) {
+                                    _ in
                                     let totalSeconds = Int(trip.duration)
                                     let hours = totalSeconds / 3600
                                     let minutes = (totalSeconds % 3600) / 60
                                     let seconds = totalSeconds % 60
 
-                                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                                    HStack(
+                                        alignment: .firstTextBaseline,
+                                        spacing: 4
+                                    ) {
                                         if hours > 0 {
                                             Text("\(hours)")
                                                 .font(.title.bold())
@@ -164,6 +181,10 @@ struct CurrentTripDataView: View {
 }
 
 #Preview {
-    CurrentTripDataView()
-        .environment(TripManager())
+    let tripManager = TripManager()
+    tripManager.currentTrip = PreviewTrip.make()
+//    tripManager.currentTrip?.company = PreviewCompany.make()
+
+    return CurrentTripDataView(company: .constant(PreviewCompany.make()))
+        .environment(tripManager)
 }

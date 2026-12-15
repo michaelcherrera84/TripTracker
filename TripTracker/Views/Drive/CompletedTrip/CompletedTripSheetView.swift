@@ -37,6 +37,13 @@ struct CompletedTripSheetView: View {
         NavigationStack {
             VStack {
                 if let trip = tripManager.currentTrip {
+                    if let company = trip.company {
+                        Text("\(company.name) Trip")
+                            .font(.title2)
+                    }
+
+                    Divider()
+                    
                     HStack {
                         HStack(alignment: .firstTextBaseline) {
                             Text(
@@ -108,8 +115,10 @@ struct CompletedTripSheetView: View {
                                 }
                             }
                         case .end:
-                            //                            EditTripLocationView(trip: trip, location: .end)
-                            EmptyView()
+                            CompletedTripEditView(
+                                trip: trip,
+                                editTarget: $editTarget
+                            )
                         }
                     }
 

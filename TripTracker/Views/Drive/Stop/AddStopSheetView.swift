@@ -20,6 +20,7 @@ struct AddStopSheetView: View {
     let location: CLLocation
     let trip: Trip
     let deliveryMode: Bool
+    let company: Company?
 
     private var totalTips: Decimal {
         tips.reduce(Decimal.zero) { total, tip in
@@ -27,12 +28,15 @@ struct AddStopSheetView: View {
         }
     }
 
+    @Query private var places: [Place]
+
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
     @Environment(TripManager.self) private var tripManager
 
     @State private var stopName = ""
     @State private var stopAddress = ""
+    @State private var place: Place?
     @State private var rating = 0
     @State private var stopNotes = ""
 
@@ -41,22 +45,124 @@ struct AddStopSheetView: View {
 
     @State private var tips: [TipDraft] = [TipDraft()]
 
+    @FocusState private var nameFocused
+    @FocusState private var addressFocused
+
+    var searchNames: [Place] {
+        guard !stopName.isEmpty else { return [] }
+        return places.filter { $0.name.localizedStandardContains(stopName) }
+    }
+
+    var searchAddresses: [Place] {
+        guard !stopAddress.isEmpty else { return [] }
+        return places.filter {
+            $0.address.localizedStandardContains(stopAddress)
+        }
+    }
+
     var body: some View {
         NavigationStack {
             Form {
                 Section("Location") {
-                    TextField("Name", text: $stopName)
-
-                    HStack {
-                        TextField(
-                            stopAddress,
-                            text: $stopAddress,
-                            axis: .vertical
+                    TextField(
+                        "Name",
+                        text: Binding(
+                            get: { stopName },
+                            set: {
+                                stopName = $0
+                                place = nil
+                            }
                         )
-                        .task {
-                            stopAddress = await tripManager.getFullAddress(
-                                location
+                    )
+                    .focused($nameFocused)
+
+                    ZStack {
+                        VStack {
+                            TextField(
+                                stopAddress.isEmpty ? "Address" : stopAddress,
+                                text: Binding(
+                                    get: { stopAddress },
+                                    set: {
+                                        stopAddress = $0
+                                        place = nil
+                                    }
+                                ),
+                                axis: .vertical
                             )
+                            .task {
+                                if stopAddress.isEmpty {
+                                    stopAddress =
+                                        await tripManager.getFullAddress(
+                                            location
+                                        )
+                                }
+                            }
+                            .focused($addressFocused)
+
+                            if !stopAddress.isEmpty && place == nil
+                                && searchAddresses.count > 0 && addressFocused
+                            {
+                                VStack(alignment: .leading, spacing: 10) {
+                                    Text("Frequent Location")
+                                        .font(.caption)
+
+                                    ForEach(searchAddresses) { place in
+                                        Button {
+                                            self.place = place
+                                            stopName = place.name
+                                            stopAddress = place.address
+                                        } label: {
+                                            Text(place.name)
+                                                .padding(.horizontal, 10)
+                                                .foregroundStyle(.blue)
+                                                .frame(
+                                                    maxWidth: .infinity,
+                                                    maxHeight: .infinity,
+                                                    alignment: .leading
+                                                )
+                                        }
+                                        .buttonStyle(.plain)
+
+                                        if place.id != searchAddresses.last?.id
+                                        {
+                                            Divider()
+                                        }
+                                    }
+                                }
+                                .background(.background)
+                            }
+                        }
+
+                        if !stopName.isEmpty && place == nil
+                            && searchNames.count > 0 && nameFocused
+                        {
+                            VStack(alignment: .leading, spacing: 10) {
+                                Text("Frequent Location")
+                                    .font(.caption)
+
+                                ForEach(searchNames) { place in
+                                    Button {
+                                        self.place = place
+                                        stopName = place.name
+                                        stopAddress = place.address
+                                    } label: {
+                                        Text(place.name)
+                                            .padding(.horizontal, 10)
+                                            .foregroundStyle(.blue)
+                                            .frame(
+                                                maxWidth: .infinity,
+                                                maxHeight: .infinity,
+                                                alignment: .leading
+                                            )
+                                    }
+                                    .buttonStyle(.plain)
+
+                                    if place.id != searchNames.last?.id {
+                                        Divider()
+                                    }
+                                }
+                            }
+                            .background(.background)
                         }
                     }
                 }
@@ -118,14 +224,22 @@ struct AddStopSheetView: View {
                             return
                         }
 
+                        let name = stopName.trimmingCharacters(in: .whitespaces)
+                        let address = stopAddress.trimmingCharacters(
+                            in: .whitespacesAndNewlines
+                        )
+                        let notes = stopNotes.trimmingCharacters(
+                            in: .whitespacesAndNewlines
+                        )
+
                         let stop = Stop(
                             arrival: .now,
                             latitude: location.coordinate.latitude,
                             longitude: location.coordinate.longitude,
-                            name: stopName,
-                            address: stopAddress,
+                            name: name.isEmpty ? nil : name,
+                            address: address.isEmpty ? nil : address,
                             rating: rating == 0 ? nil : rating,
-                            notes: stopNotes,
+                            notes: notes.isEmpty ? nil : notes,
                             trip: trip
                         )
 
@@ -144,7 +258,12 @@ struct AddStopSheetView: View {
                             return Tip(value: value, type: type)
                         }
 
-                        try? tripManager.addStop(stop, context: modelContext)
+                        try? tripManager.addStop(
+                            stop,
+                            context: modelContext,
+                            deliveryMode: deliveryMode,
+                            company: company
+                        )
                         dismiss()
                     }
                     .buttonStyle(.borderedProminent)
@@ -165,6 +284,16 @@ struct AddStopSheetView: View {
                     .buttonStyle(.borderedProminent)
                     .tint(.red)
                 }
+            }
+        }
+        .onAppear {
+            if let closestPlace = tripManager.findClosestPlace(
+                to: location,
+                context: modelContext
+            ) {
+                stopName = closestPlace.name
+                stopAddress = closestPlace.address
+                place = closestPlace
             }
         }
         .presentationBackground(.windowBackground)
@@ -266,4 +395,36 @@ struct AddStopSheetView: View {
             return amount.isEmpty || parseTipAmount(amount) != nil
         }
     }
+}
+
+#Preview {
+    let trip = PreviewTrip.make()
+
+    let config = ModelConfiguration(isStoredInMemoryOnly: true)
+    let container = try! ModelContainer(
+        for: Place.self,
+        configurations: config
+    )
+
+    container.mainContext.insert(PreviewPlace.make())
+    container.mainContext.insert(
+        Place(
+            name: "Apple Test",
+            address: "123 Main St",
+            latitude: 1.1,
+            longitude: 1.1
+        )
+    )
+
+    return AddStopSheetView(
+        location: CLLocation(
+            latitude: trip.stops[0].latitude,
+            longitude: trip.stops[0].longitude
+        ),
+        trip: trip,
+        deliveryMode: true,
+        company: nil
+    )
+    .modelContainer(container)
+    .environment(TripManager())
 }

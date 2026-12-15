@@ -17,6 +17,7 @@ struct DriveButtonsView: View {
 
     @Binding var isDriving: Bool
     @Binding var deliveryMode: Bool
+    @Binding var company: Company?
 
     @State private var isStopSheetPresented = false
     @State private var isCompletedSheetPresented = false
@@ -29,7 +30,8 @@ struct DriveButtonsView: View {
                         isDriving = true
                         try? tripManager.startTrip(
                             using: modelContext,
-                            deliveryMode: deliveryMode
+                            deliveryMode: deliveryMode,
+                            company: company
                         )
                         locationManager.startTracking()
                     }
@@ -76,7 +78,11 @@ struct DriveButtonsView: View {
                     Button {
                         withAnimation(.easeInOut) {
                             Task {
-                                try? await tripManager.endTrip(using: modelContext)
+                                try? await tripManager.endTrip(
+                                    using: modelContext,
+                                    deliveryMode: deliveryMode,
+                                    company: company
+                                )
                             }
                             locationManager.stopTracking()
                             isCompletedSheetPresented = true
@@ -112,8 +118,10 @@ struct DriveButtonsView: View {
                         AddStopSheetView(
                             location: location,
                             trip: trip,
-                            deliveryMode: deliveryMode
+                            deliveryMode: deliveryMode,
+                            company: company
                         )
+                        .presentationDetents([.large])
                     }
                 }
             }
@@ -130,7 +138,11 @@ struct DriveButtonsView: View {
 }
 
 #Preview {
-    DriveButtonsView(isDriving: .constant(false), deliveryMode: .constant(true))
-        .environment(TripManager())
-        .environment(LocationManager())
+    DriveButtonsView(
+        isDriving: .constant(false),
+        deliveryMode: .constant(true),
+        company: .constant(PreviewCompany.make())
+    )
+    .environment(TripManager())
+    .environment(LocationManager())
 }

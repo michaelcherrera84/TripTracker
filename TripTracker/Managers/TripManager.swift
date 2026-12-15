@@ -6,8 +6,8 @@
 //
 
 import CoreLocation
-import MapKit
 import Foundation
+import MapKit
 import SwiftData
 
 @Observable
@@ -38,12 +38,15 @@ class TripManager {
     /// - Important: Call this before recording locations. If a trip is already in progress,
     ///   consider ending it before starting a new one to avoid orphaned data.
     /// - SeeAlso: `endTrip(using:)`, `recordLocation(_:context:)`
-    func startTrip(using context: ModelContext, deliveryMode: Bool) throws {
+    func startTrip(
+        using context: ModelContext,
+        deliveryMode: Bool,
+        company: Company?
+    ) throws {
         let trip = Trip()
 
-        if deliveryMode {
-            trip.deliveryMode = true;
-        }
+        trip.deliveryMode = deliveryMode
+        trip.company = company
 
         context.insert(trip)
         try context.save()
@@ -51,20 +54,30 @@ class TripManager {
         currentTrip = trip
     }
 
-    /// Ends the current trip, updates summary metrics, and persists the changes.
+    /// Finalizes the active trip using the last recorded location and saves its completed details.
     ///
-    /// This method:
-    /// - Sets `endedAt` on the active `Trip` to the current date/time.
-    /// - Computes the trip duration and, if positive, updates `averageSpeed` as `totalDistance / duration`.
-    /// - Saves the provided `ModelContext` to persist the updated trip data.
+    /// Sets the trip's end time, calculates its average speed when the duration is positive,
+    /// resolves the ending place or address, and saves the updated trip. If there is no active
+    /// trip or no location has been recorded, the method returns without making changes.
     ///
-    /// - Parameter context: The `ModelContext` used to save changes to the current trip.
+    /// - Parameter context: The SwiftData model context used to find a nearby place and save the trip.
     /// - Throws: Rethrows any error encountered while saving the context.
-    /// - Important: If no trip is active (`currentTrip` is `nil`), the method returns without doing anything.
-    /// - Note: Average speed is only computed when the duration is greater than zero.
-    /// - SeeAlso: `startTrip(using:)`, `recordLocation(_:context:)`
-    func endTrip(using context: ModelContext) async throws {
-        guard let trip = currentTrip, let location = lastLocation else { return }
+    func endTrip(
+        using context: ModelContext,
+        deliveryMode: Bool,
+        company: Company?
+    ) async throws {
+        guard let trip = currentTrip, let location = lastLocation else {
+            return
+        }
+
+        if trip.deliveryMode != deliveryMode {
+            trip.deliveryMode = deliveryMode
+        }
+
+        if trip.company != company {
+            trip.company = company
+        }
 
         trip.endedAt = .now
 
@@ -74,11 +87,18 @@ class TripManager {
             trip.averageSpeed = trip.totalDistance / duration
         }
 
-        trip.endAddress = await getFullAddress(location)
+        if let closestPlace = findClosestPlace(
+            to: location,
+            context: context
+        ) {
+            trip.endName = closestPlace.name
+            trip.endAddress = closestPlace.address
+        } else {
+            trip.endAddress = await getFullAddress(location)
+        }
 
         try context.save()
     }
-
 
     /// Resets the in-memory trip tracking state without persisting changes.
     ///
@@ -98,27 +118,33 @@ class TripManager {
         locationSequence = 0
     }
 
-
-    /// Records a new location update for the current trip and persists it to the provided model context.
+    /// Records a location for the active trip and persists the updated trip data.
     ///
-    /// This method:
-    /// - Returns immediately if no trip is active (`currentTrip` is `nil`) or if the trip is currently marked as stopped.
-    /// - Calculates the distance from the previous location and updates the trip's `totalDistance` and the current leg's distance.
-    /// - Updates the trip's `maxSpeed` if the new location's speed exceeds the previous maximum.
-    /// - Creates a new `LocationPoint` from the provided `CLLocation`, appends it to the trip, and saves the context.
+    /// On the first recorded location, resolves the trip's starting place or address. For each
+    /// subsequent location, updates the trip and current leg distances and the maximum speed when
+    /// the reported speed is valid. Appends a `LocationPoint` with the location's coordinate and
+    /// metadata, then saves the model context. Does nothing if recording is paused or no trip is active.
     ///
     /// - Parameters:
-    ///   - location: The new `CLLocation` to record.
-    ///   - context: The `ModelContext` used to persist changes.
+    ///   - location: The location update to record.
+    ///   - context: The SwiftData model context used to save the location and trip changes.
     /// - Throws: Rethrows any error encountered while saving the context.
-    /// - Important: Call this method only while a trip is in progress.
-    /// - SeeAlso: `startTrip(using:)`, `endTrip(using:)`, `addStop(_:context:)`
-    func recordLocation(_ location: CLLocation, context: ModelContext) async throws {
+    func recordLocation(_ location: CLLocation, context: ModelContext)
+        async throws
+    {
         if isStopped { return }
         guard let trip = currentTrip else { return }
 
         if trip.locationPoints.isEmpty {
-            trip.startAddress = await getFullAddress(location)
+            if let closestPlace = findClosestPlace(
+                to: location,
+                context: context
+            ) {
+                trip.startName = closestPlace.name
+                trip.startAddress = closestPlace.address
+            } else {
+                trip.startAddress = await getFullAddress(location)
+            }
         }
 
         if let previous = lastLocation {
@@ -151,6 +177,22 @@ class TripManager {
         try context.save()
     }
 
+    /// Handles a location change from `LocationManager` and records it for the active trip.
+    ///
+    /// Location changes can be `nil` before the first GPS fix. Persistence errors are
+    /// reported here so views only need to forward the change.
+    func locationDidChange(_ location: CLLocation?, context: ModelContext) {
+        guard let location else { return }
+
+        Task {
+            do {
+                try await recordLocation(location, context: context)
+            } catch {
+                print(error)
+            }
+        }
+    }
+
     /// Adds a stop to the current trip, marks the trip as stopped, and persists the update.
     ///
     /// This method:
@@ -166,8 +208,21 @@ class TripManager {
     /// - Throws: Rethrows any error encountered while saving the context.
     /// - Important: Call this method only when a trip is in progress. After a stop is added, location recording should be paused until `continueDrive(using:)` is called.
     /// - SeeAlso: `continueDrive(using:)`, `recordLocation(_:context:)`
-    func addStop(_ stop: Stop, context: ModelContext) throws {
+    func addStop(
+        _ stop: Stop,
+        context: ModelContext,
+        deliveryMode: Bool,
+        company: Company?
+    ) throws {
         guard let trip = currentTrip else { return }
+
+        if trip.deliveryMode != deliveryMode {
+            trip.deliveryMode = deliveryMode
+        }
+
+        if trip.company != company {
+            trip.company = company
+        }
 
         isStopped = true
         lastStop = stop
@@ -218,5 +273,35 @@ class TripManager {
         }
 
         return mapItem.address?.fullAddress ?? ""
+    }
+
+    /// Finds the nearest saved place within 30 meters of a location.
+    ///
+    /// Fetches saved `Place` records from the model context, measures each place's distance
+    /// from the supplied location, and returns the closest one within the search radius.
+    /// If fetching fails or no place is close enough, this method returns `nil`.
+    ///
+    /// - Parameters:
+    ///   - currentLocation: The location used as the origin for distance calculations.
+    ///   - context: The SwiftData model context used to fetch saved places.
+    /// - Returns: The nearest `Place` within 30 meters, or `nil` if none is found or fetching fails.
+    func findClosestPlace(to currentLocation: CLLocation, context: ModelContext)
+        -> Place?
+    {
+        if let places = try? context.fetch(FetchDescriptor<Place>()) {
+            return
+                places
+                .map {
+                    (
+                        place: $0,
+                        distance: $0.clLocation.distance(from: currentLocation)
+                    )
+                }
+                .filter { $0.distance < 30.0 }
+                .min(by: { $0.distance < $1.distance })?
+                .place
+        }
+
+        return nil
     }
 }
