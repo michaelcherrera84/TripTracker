@@ -115,7 +115,7 @@ struct DriveButtonsView: View {
                     if let location = locationManager.currentLocation,
                         let trip = tripManager.currentTrip
                     {
-                        AddStopSheetView(
+                        AddEditStopView(
                             location: location,
                             trip: trip,
                             deliveryMode: deliveryMode,

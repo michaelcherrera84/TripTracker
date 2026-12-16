@@ -16,11 +16,12 @@ struct TipDraft: Identifiable {
     var type: TipType?
 }
 
-struct AddStopSheetView: View {
+struct AddEditStopView: View {
     let location: CLLocation
     let trip: Trip
     let deliveryMode: Bool
     let company: Company?
+    var stop: Stop?
 
     private var totalTips: Decimal {
         tips.reduce(Decimal.zero) { total, tip in
@@ -43,7 +44,30 @@ struct AddStopSheetView: View {
     @State private var showAdditionalTipSheet = false
     @State private var showAlert = false
 
-    @State private var tips: [TipDraft] = [TipDraft()]
+    @State private var tips: [TipDraft]
+
+    init(
+        location: CLLocation,
+        trip: Trip,
+        deliveryMode: Bool,
+        company: Company?,
+        stop: Stop? = nil
+    ) {
+        self.location = location
+        self.trip = trip
+        self.deliveryMode = deliveryMode
+        self.company = company
+        self.stop = stop
+
+        _stopName = State(initialValue: stop?.name ?? "")
+        _stopAddress = State(initialValue: stop?.address ?? "")
+        _place = State(initialValue: stop?.place)
+        _rating = State(initialValue: stop?.rating ?? 0)
+        _stopNotes = State(initialValue: stop?.notes ?? "")
+        _tips = State(initialValue: stop?.tips.map {
+            TipDraft(amount: $0.value.description, type: $0.type)
+        } ?? [TipDraft()])
+    }
 
     @FocusState private var nameFocused
     @FocusState private var addressFocused
@@ -213,12 +237,12 @@ struct AddStopSheetView: View {
                         .frame(height: 110)
                 }
             }
-            .navigationTitle("Add a Stop")
+            .navigationTitle(stop == nil ? "Add a Stop" : "Edit Stop")
             .navigationBarTitleDisplayMode(.inline)
             .presentationDetents([.medium, .large])
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save", role: .confirm) {
+                    Button(stop != nil ? "Done": "Save", role: .confirm) {
                         guard areTipsValid else {
                             showAlert = true
                             return
@@ -232,18 +256,7 @@ struct AddStopSheetView: View {
                             in: .whitespacesAndNewlines
                         )
 
-                        let stop = Stop(
-                            arrival: .now,
-                            latitude: location.coordinate.latitude,
-                            longitude: location.coordinate.longitude,
-                            name: name.isEmpty ? nil : name,
-                            address: address.isEmpty ? nil : address,
-                            rating: rating == 0 ? nil : rating,
-                            notes: notes.isEmpty ? nil : notes,
-                            trip: trip
-                        )
-
-                        stop.tips = tips.compactMap { draft in
+                        let updatedTips: [Tip] = tips.compactMap { draft in
                             let amount = draft.amount.trimmingCharacters(
                                 in: .whitespacesAndNewlines
                             )
@@ -258,12 +271,35 @@ struct AddStopSheetView: View {
                             return Tip(value: value, type: type)
                         }
 
-                        try? tripManager.addStop(
-                            stop,
-                            context: modelContext,
-                            deliveryMode: deliveryMode,
-                            company: company
-                        )
+                        if let stop {
+                            stop.name = name.isEmpty ? nil : name
+                            stop.address = address.isEmpty ? nil : address
+                            stop.place = place
+                            stop.rating = rating == 0 ? nil : rating
+                            stop.notes = notes.isEmpty ? nil : notes
+                            stop.tips = updatedTips
+                            try? modelContext.save()
+                        } else {
+                            let newStop = Stop(
+                                arrival: .now,
+                                latitude: location.coordinate.latitude,
+                                longitude: location.coordinate.longitude,
+                                name: name.isEmpty ? nil : name,
+                                address: address.isEmpty ? nil : address,
+                                place: place,
+                                rating: rating == 0 ? nil : rating,
+                                notes: notes.isEmpty ? nil : notes,
+                                trip: trip
+                            )
+                            newStop.tips = updatedTips
+
+                            try? tripManager.addStop(
+                                newStop,
+                                context: modelContext,
+                                deliveryMode: deliveryMode,
+                                company: company
+                            )
+                        }
                         dismiss()
                     }
                     .buttonStyle(.borderedProminent)
@@ -276,25 +312,30 @@ struct AddStopSheetView: View {
                     }
                 }
 
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel", role: .destructive) {
-                        tripManager.isStopped.toggle()
-                        dismiss()
+                if stop == nil {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Cancel", role: .cancel) {
+                            if stop == nil {
+                                tripManager.isStopped.toggle()
+                            }
+                            dismiss()
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(.red)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(.red)
                 }
             }
         }
         .onAppear {
-            if let closestPlace = tripManager.findClosestPlace(
-                to: location,
-                context: modelContext
-            ) {
-                stopName = closestPlace.name
-                stopAddress = closestPlace.address
-                place = closestPlace
-            }
+            guard stop == nil,
+                let closestPlace = tripManager.findClosestPlace(
+                    to: location,
+                    context: modelContext
+                ) else { return }
+
+            stopName = closestPlace.name
+            stopAddress = closestPlace.address
+            place = closestPlace
         }
         .presentationBackground(.windowBackground)
         .sheet(isPresented: $showAdditionalTipSheet) {
@@ -398,7 +439,7 @@ struct AddStopSheetView: View {
 }
 
 #Preview {
-    AddStopSheetView(
+    AddEditStopView(
         location: CLLocation(
             latitude: PreviewStops.Apple.stop.latitude,
             longitude: PreviewStops.Apple.stop.longitude

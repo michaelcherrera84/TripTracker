@@ -5,6 +5,7 @@
 //  Created by Michael C. Herrera on 9/27/26.
 //
 
+import SwiftData
 import SwiftUI
 
 enum TripEditTarget: Identifiable {
@@ -43,7 +44,7 @@ struct CompletedTripSheetView: View {
                     }
 
                     Divider()
-                    
+
                     HStack {
                         HStack(alignment: .firstTextBaseline) {
                             Text(
@@ -98,22 +99,18 @@ struct CompletedTripSheetView: View {
                             )
 
                         case .stop(let stop):
-                            //                            EditStopView(stop: stop)
-                            NavigationStack {
-                                VStack {
-                                    Text(stop.arrival.formatted())
-                                }
-                                .toolbar {
-                                    ToolbarItem(placement: .cancellationAction)
-                                    {
-                                        Button("Cancel", role: .destructive) {
-                                            editTarget = nil
-                                        }
-                                        .buttonStyle(.borderedProminent)
-                                        .tint(.red)
-                                    }
-                                }
-                            }
+                            AddEditStopView(
+                                location: CLLocation(
+                                    latitude: stop.latitude,
+                                    longitude: stop.longitude
+                                ),
+                                trip: trip,
+                                deliveryMode: trip.deliveryMode,
+                                company: trip.company,
+                                stop: stop
+                            )
+                            .presentationDetents([.large])
+
                         case .end:
                             CompletedTripEditView(
                                 trip: trip,
@@ -243,4 +240,5 @@ struct CompletedTripSheetView: View {
     )
     .environment(tripManager)
     .environment(LocationManager())
+    .modelContainer(PreviewContainer.container)
 }

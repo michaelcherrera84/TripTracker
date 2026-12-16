@@ -31,14 +31,6 @@ struct TripTrackerApp: App {
         } catch {
             fatalError("Failed to initialize ModelContainer: \(error)")
         }
-
-        do {
-            try container.mainContext.delete(model: Company.self)
-//            try container.mainContext.save()
-//            container.mainContext.insert(PreviewCompany.make())
-        } catch {
-            print("Failed to delete all records: \(error)")
-        }
     }
 
     var body: some Scene {
