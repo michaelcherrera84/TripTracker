@@ -92,6 +92,6 @@ struct AddEditCompanyView: View {
 }
 
 #Preview {
-    AddEditCompanyView(company: PreviewCompany.make())
+    AddEditCompanyView(company: PreviewCompanies.DoorDash.company)
     //    AddEditCompanyView(company: nil)
 }

@@ -176,14 +176,14 @@ struct CompletedTripEditView: View {
                                         }
                                     }
                                 }
-                                .background(.background)
+                                .background(Color(.secondarySystemGroupedBackground))
                             }
                         }
 
                         if trip.startName != nil && trip.startPlace == nil
                             && searchStartNames.count > 0 && startNameFocused
                         {
-                            VStack(alignment: .leading) {
+                            VStack(alignment: .leading, spacing: 10) {
                                 Text("Frequent Location")
                                     .font(.caption)
 
@@ -209,7 +209,7 @@ struct CompletedTripEditView: View {
                                     }
                                 }
                             }
-                            .background(.background)
+                            .background(Color(.secondarySystemGroupedBackground))
                         }
                     }
                 }
@@ -227,17 +227,86 @@ struct CompletedTripEditView: View {
                     )
                     .focused($endNameFocused)
 
-                    TextField(
-                        "Address",
-                        text: Binding(
-                            get: { trip.endAddress ?? "" },
-                            set: {
-                                trip.endAddress = $0.isEmpty ? nil : $0
-                                trip.endPlace = nil
+                    ZStack {
+                        VStack {
+                            TextField(
+                                "Address",
+                                text: Binding(
+                                    get: { trip.endAddress ?? "" },
+                                    set: {
+                                        trip.endAddress = $0.isEmpty ? nil : $0
+                                        trip.endPlace = nil
+                                    }
+                                ),
+                                axis: .vertical
+                            )
+                            .focused($endAddressFocused)
+
+                            if trip.endAddress != nil
+                                && trip.endPlace == nil
+                                && searchEndAddresses.count > 0
+                                && endAddressFocused
+                            {
+                                VStack(alignment: .leading, spacing: 10) {
+                                    Text("Frequent Location")
+                                        .font(.caption)
+
+                                    ForEach(searchEndAddresses) { place in
+                                        Button {
+                                            trip.endPlace = place
+                                            trip.endName = place.name
+                                            trip.endAddress = place.address
+                                        } label: {
+                                            Text(place.name)
+                                                .padding(.horizontal, 10)
+                                                .foregroundStyle(.blue)
+                                                .frame(
+                                                    maxWidth: .infinity,
+                                                    maxHeight: .infinity,
+                                                    alignment: .leading
+                                                )
+                                        }
+                                        .buttonStyle(.plain)
+
+                                        if place.id != searchEndAddresses.last?.id {
+                                            Divider()
+                                        }
+                                    }
+                                }
+                                .background(Color(.secondarySystemGroupedBackground))
                             }
-                        )
-                    )
-                    .focused($endAddressFocused)
+                        }
+
+                        if trip.endName != nil && trip.endPlace == nil && searchEndNames.count > 0 && endNameFocused {
+                            VStack(alignment: .leading, spacing: 10) {
+                                Text("Frequent Location")
+                                    .font(.caption)
+
+                                ForEach(searchEndNames) { place in
+                                    Button {
+                                        trip.endPlace = place
+                                        trip.endName = place.name
+                                        trip.endAddress = place.address
+                                    } label: {
+                                        Text(place.name)
+                                            .padding(.horizontal, 10)
+                                            .foregroundStyle(.blue)
+                                            .frame(
+                                                maxWidth: .infinity,
+                                                maxHeight: .infinity,
+                                                alignment: .leading
+                                            )
+                                    }
+                                    .buttonStyle(.plain)
+
+                                    if place.id != searchEndNames.last?.id {
+                                        Divider()
+                                    }
+                                }
+                            }
+                            .background(Color(.secondarySystemGroupedBackground))
+                        }
+                    }
                 }
             }
             .toolbar {
@@ -253,27 +322,9 @@ struct CompletedTripEditView: View {
 }
 
 #Preview {
-    let trip = PreviewTrip.make()
-
-    let config = ModelConfiguration(isStoredInMemoryOnly: true)
-    let container = try! ModelContainer(
-        for: Place.self, Trip.self,
-        configurations: config
-    )
-
-    container.mainContext.insert(PreviewPlace.make())
-    container.mainContext.insert(
-        Place(
-            name: "Apple Test",
-            address: "123 Main St",
-            latitude: 1.1,
-            longitude: 1.1
-        )
-    )
-
     return CompletedTripEditView(
-        trip: trip,
+        trip: PreviewTrips.HospitalStop.trip,
         editTarget: .constant(nil)
     )
-    .modelContainer(container)
+    .modelContainer(PreviewContainer.container)
 }

@@ -28,15 +28,6 @@ struct CompanyManagementView: View {
 }
 
 #Preview {
-    let config = ModelConfiguration(isStoredInMemoryOnly: true)
-    let container = try! ModelContainer(
-        for: Company.self,
-        configurations: config
-    )
-
-    let testCompany = PreviewCompany.make()
-    container.mainContext.insert(testCompany)
-
-    return CompanyManagementView()
-        .modelContainer(container)
+    CompanyManagementView()
+        .modelContainer(PreviewContainer.container)
 }

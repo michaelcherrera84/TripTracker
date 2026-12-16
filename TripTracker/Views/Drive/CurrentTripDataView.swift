@@ -182,9 +182,8 @@ struct CurrentTripDataView: View {
 
 #Preview {
     let tripManager = TripManager()
-    tripManager.currentTrip = PreviewTrip.make()
-//    tripManager.currentTrip?.company = PreviewCompany.make()
+    tripManager.currentTrip = PreviewTrips.HospitalStop.trip
 
-    return CurrentTripDataView(company: .constant(PreviewCompany.make()))
+    return CurrentTripDataView(company: .constant(PreviewCompanies.DoorDash.company))
         .environment(tripManager)
 }

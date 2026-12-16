@@ -235,7 +235,7 @@ struct CompletedTripSheetView: View {
 
 #Preview {
     let tripManager = TripManager()
-    tripManager.currentTrip = PreviewTrip.make()
+    tripManager.currentTrip = PreviewTrips.HospitalStop.trip
 
     return CompletedTripSheetView(
         isDriving: .constant(true),

@@ -129,7 +129,7 @@ struct AddStopSheetView: View {
                                         }
                                     }
                                 }
-                                .background(.background)
+                                .background(Color(.secondarySystemGroupedBackground))
                             }
                         }
 
@@ -162,7 +162,7 @@ struct AddStopSheetView: View {
                                     }
                                 }
                             }
-                            .background(.background)
+                            .background(Color(.secondarySystemGroupedBackground))
                         }
                     }
                 }
@@ -398,33 +398,15 @@ struct AddStopSheetView: View {
 }
 
 #Preview {
-    let trip = PreviewTrip.make()
-
-    let config = ModelConfiguration(isStoredInMemoryOnly: true)
-    let container = try! ModelContainer(
-        for: Place.self,
-        configurations: config
-    )
-
-    container.mainContext.insert(PreviewPlace.make())
-    container.mainContext.insert(
-        Place(
-            name: "Apple Test",
-            address: "123 Main St",
-            latitude: 1.1,
-            longitude: 1.1
-        )
-    )
-
-    return AddStopSheetView(
+    AddStopSheetView(
         location: CLLocation(
-            latitude: trip.stops[0].latitude,
-            longitude: trip.stops[0].longitude
+            latitude: PreviewStops.Apple.stop.latitude,
+            longitude: PreviewStops.Apple.stop.longitude
         ),
-        trip: trip,
+        trip: PreviewTrips.HospitalStop.trip,
         deliveryMode: true,
         company: nil
     )
-    .modelContainer(container)
+    .modelContainer(PreviewContainer.container)
     .environment(TripManager())
 }

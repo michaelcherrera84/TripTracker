@@ -154,6 +154,6 @@ struct AddEditPlaceView: View {
 }
 
 #Preview {
-    //    AddEditPlaceView(place: PreviewPlace.make())
-    AddEditPlaceView(place: nil)
+    AddEditPlaceView(place: PreviewPlaces.Apple.place)
+//    AddEditPlaceView(place: nil)
 }

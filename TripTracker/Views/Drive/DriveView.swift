@@ -101,18 +101,8 @@ struct DriveView: View {
 }
 
 #Preview {
-    let config = ModelConfiguration(isStoredInMemoryOnly: true)
-    let container = try! ModelContainer(
-        for: Company.self,
-        Trip.self,
-        configurations: config
-    )
-
-    let testCompany = PreviewCompany.make()
-    container.mainContext.insert(testCompany)
-
-    return DriveView()
-        .modelContainer(container)
+    DriveView()
+        .modelContainer(PreviewContainer.container)
         .environment(LocationManager())
         .environment(TripManager())
 }

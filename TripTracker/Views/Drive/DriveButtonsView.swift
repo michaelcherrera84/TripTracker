@@ -141,7 +141,7 @@ struct DriveButtonsView: View {
     DriveButtonsView(
         isDriving: .constant(false),
         deliveryMode: .constant(true),
-        company: .constant(PreviewCompany.make())
+        company: .constant(PreviewCompanies.DoorDash.company)
     )
     .environment(TripManager())
     .environment(LocationManager())

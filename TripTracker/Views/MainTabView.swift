@@ -31,22 +31,8 @@ struct MainTabView: View {
 }
 
 #Preview {
-    let config = ModelConfiguration(isStoredInMemoryOnly: true)
-    let container = try! ModelContainer(
-        for: Company.self,
-        Trip.self,
-        Place.self,
-        configurations: config
-    )
-
-    let testCompany = PreviewCompany.make()
-    container.mainContext.insert(testCompany)
-
-    let testPlace = PreviewPlace.make()
-    container.mainContext.insert(testPlace)
-
-    return MainTabView()
-        .modelContainer(container)
+    MainTabView()
+        .modelContainer(PreviewContainer.container)
         .environment(LocationManager())
         .environment(TripManager())
 }

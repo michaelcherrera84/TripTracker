@@ -41,15 +41,6 @@ struct PlaceManagementView: View {
 }
 
 #Preview {
-    let config = ModelConfiguration(isStoredInMemoryOnly: true)
-    let container = try! ModelContainer(
-        for: Place.self,
-        configurations: config
-    )
-
-    let testPlace = PreviewPlace.make()
-    container.mainContext.insert(testPlace)
-
-    return PlaceManagementView()
-        .modelContainer(container)
+    PlaceManagementView()
+        .modelContainer(PreviewContainer.container)
 }
